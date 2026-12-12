@@ -1,0 +1,10 @@
+[package]
+name = "briny-env"
+version = "0.1.0"
+description = "Primitive build-time environment management."
+license = "MIT"
+rust-version = "1.84"
+edition = "2021"
+repository = "https://github.com/bobbothe2nd/briny-env"
+documentation = "https://docs.rs/crate/briny-env/latest"
+categories = ["development-tools::build-utils", "rust-patterns"]
