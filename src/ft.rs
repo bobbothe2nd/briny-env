@@ -2,6 +2,8 @@
 
 use std::{env::var_os, ffi::OsStr};
 
+use crate::err::CargoError;
+
 /// Requires that the provided features are mutually exclusive. If not, error with message `err`.
 ///
 /// # Examples
@@ -12,13 +14,15 @@ use std::{env::var_os, ffi::OsStr};
 /// mutex_features(&["foo", "bar", "baz"], "insert err msg here");
 /// mutex_features([Feature::new("foo"), Feature::new("bar"), Feature::new("baz")], "insert err msg here");
 /// ```
-pub fn mutex_features<I, F>(fts: I, err: &str)
+pub fn mutex_features<I, F>(fts: I, err: &str) -> CargoError
 where
     I: IntoIterator<Item = F>,
     Feature: From<F>,
 {
     if ftcnt(fts) > 1 {
-        println!("cargo::error={err}");
+        CargoError::error(err)
+    } else {
+        CargoError::success()
     }
 }
 
@@ -32,13 +36,15 @@ where
 /// mece_features(&["foo", "bar", "baz"], "insert err msg here");
 /// mece_features([Feature::new("foo"), Feature::new("bar"), Feature::new("baz")], "insert err msg here");
 /// ```
-pub fn mece_features<I, F>(fts: I, err: &str)
+pub fn mece_features<I, F>(fts: I, err: &str) -> CargoError
 where
     I: IntoIterator<Item = F>,
     Feature: From<F>,
 {
     if ftcnt(fts) != 1 {
-        println!("cargo::error={err}");
+        CargoError::error(err)
+    } else {
+        CargoError::success()
     }
 }
 
@@ -52,7 +58,7 @@ where
 /// aon_features(&["foo", "bar", "baz"], "insert err msg here");
 /// aon_features([Feature::new("foo"), Feature::new("bar"), Feature::new("baz")], "insert err msg here");
 /// ```
-pub fn aon_features<I, F>(fts: I, err: &str)
+pub fn aon_features<I, F>(fts: I, err: &str) -> CargoError
 where
     I: IntoIterator<Item = F>,
     Feature: From<F>,
@@ -66,7 +72,9 @@ where
     }
 
     if enabled != 0 && enabled != total {
-        println!("cargo::error={err}");
+        CargoError::error(err)
+    } else {
+        CargoError::success()
     }
 }
 
@@ -80,18 +88,18 @@ where
 /// ce_features(&["foo", "bar", "baz"], "insert err msg here");
 /// ce_features([Feature::new("foo"), Feature::new("bar"), Feature::new("baz")], "insert err msg here");
 /// ```
-pub fn ce_features<I, F>(fts: I, err: &str)
+pub fn ce_features<I, F>(fts: I, err: &str) -> CargoError
 where
     I: IntoIterator<Item = F>,
     Feature: From<F>,
 {
     for ft in fts {
         if Feature::from(ft).is_enabled() {
-            return;
+            return CargoError::success();
         }
     }
 
-    println!("cargo::error={err}");
+    CargoError::error(err)
 }
 
 /// Requires that if `ft` is enabled, all features in `req` are enabled too.
@@ -100,17 +108,63 @@ where
 ///
 /// ```no_run
 /// # use briny_env::ft::*;
-/// require("foo", ["bar", "baz"], "insert err msg here");
-/// require(Feature::new("foo"), &["bar", "baz"], "insert err msg here");
-/// require("foo", [Feature::new("bar"), Feature::new("baz")], "insert err msg here");
+/// require_all("foo", ["bar", "baz"], "insert err msg here");
+/// require_all(Feature::new("foo"), &["bar", "baz"], "insert err msg here");
+/// require_all("foo", [Feature::new("bar"), Feature::new("baz")], "insert err msg here");
 /// ```
-pub fn require<I, F1, F2>(ft: F2, req: I, err: &str)
+pub fn require_all<I, F1, F2>(ft: F2, req: I, err: &str) -> CargoError
 where
     I: IntoIterator<Item = F1>,
     Feature: From<F1> + From<F2>,
 {
     if Feature::from(ft).is_enabled() && req.into_iter().any(|ft| Feature::from(ft).is_disabled()) {
-        println!("cargo::error={err}");
+        CargoError::error(err)
+    } else {
+        CargoError::success()
+    }
+}
+
+/// Requires that if `ft` is enabled, at least 1 of the features in `req` are enabled too.
+///
+/// # Examples
+///
+/// ```no_run
+/// # use briny_env::ft::*;
+/// require_any("foo", ["bar", "baz"], "insert err msg here");
+/// require_any(Feature::new("foo"), &["bar", "baz"], "insert err msg here");
+/// require_any("foo", [Feature::new("bar"), Feature::new("baz")], "insert err msg here");
+/// ```
+pub fn require_any<I, F1, F2>(ft: F2, req: I, err: &str) -> CargoError
+where
+    I: IntoIterator<Item = F1>,
+    Feature: From<F1> + From<F2>,
+{
+    if Feature::from(ft).is_enabled() && !req.into_iter().any(|ft| Feature::from(ft).is_enabled()) {
+        CargoError::error(err)
+    } else {
+        CargoError::success()
+    }
+}
+
+/// Requires that if `ft` is enabled, none of the features in `forbidden` are enabled too.
+///
+/// # Examples
+///
+/// ```no_run
+/// # use briny_env::ft::*;
+/// forbid("foo", ["bar", "baz"], "insert err msg here");
+/// forbid(Feature::new("foo"), &["bar", "baz"], "insert err msg here");
+/// forbid("foo", [Feature::new("bar"), Feature::new("baz")], "insert err msg here");
+/// ```
+pub fn forbid<I, F1, F2>(ft: F2, forbidden: I, err: &str) -> CargoError
+where
+    I: IntoIterator<Item = F1>,
+    Feature: From<F1> + From<F2>,
+{
+    if Feature::from(ft).is_enabled() && forbidden.into_iter().any(|ft| Feature::from(ft).is_enabled()) {
+        CargoError::error(err)
+    } else {
+        CargoError::success()
     }
 }
 
